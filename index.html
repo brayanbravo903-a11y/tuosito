@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Teddy I Love You ASCII</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040508;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #fff;
+      touch-action: manipulation;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .hud {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #f1f5f9;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .btn:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <button class="btn" id="replayBtn">Repetir</button>
+  </div>
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const COLS = 136;
+    const ROWS = 84;
+    const STRIPE_CHARS = ["=", "-", ":", "+", "*", "#"];
+
+    let vw = 360, vh = 640, dpr = 1;
+    function resize() {
+      vw = Math.max(1, window.innerWidth || 360);
+      vh = Math.max(1, window.innerHeight || 640);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(vw * dpr);
+      canvas.height = Math.floor(vh * dpr);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    // Pintar una máscara limpia del oso + corazón + "I LOVE YOU" para muestrear en ASCII
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = COLS;
+    maskCanvas.height = ROWS;
+    const mctx = maskCanvas.getContext("2d", { willReadFrequently: true });
+
+    function buildBearMask() {
+      mctx.fillStyle = "#000000";
+      mctx.fillRect(0, 0, COLS, ROWS);
+
+      const cx = COLS * 0.5;
+
+      // Orejas del oso
+      mctx.fillStyle = "#3b66b8";
+      mctx.beginPath();
+      mctx.arc(cx - 24, 18, 12.5, 0, Math.PI * 2);
+      mctx.arc(cx + 24, 18, 12.5, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Interior oscuro de orejas
+      mctx.fillStyle = "#121d38";
+      mctx.beginPath();
+      mctx.arc(cx - 24, 18.5, 6.2, 0, Math.PI * 2);
+      mctx.arc(cx + 24, 18.5, 6.2, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Brazos / patas superiores
+      mctx.fillStyle = "#2d529c";
+      mctx.beginPath();
+      mctx.ellipse(cx - 33, 52, 11.5, 19, 0.34, 0, Math.PI * 2);
+      mctx.ellipse(cx + 33, 52, 11.5, 19, -0.34, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Patas inferiores
+      mctx.fillStyle = "#264687";
+      mctx.beginPath();
+      mctx.ellipse(cx - 22, 72, 13.5, 9.5, -0.1, 0, Math.PI * 2);
+      mctx.ellipse(cx + 22, 72, 13.5, 9.5, 0.1, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Cuerpo / panza
+      mctx.fillStyle = "#3560b2";
+      mctx.beginPath();
+      mctx.ellipse(cx, 54, 27, 23, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Cabeza
+      mctx.fillStyle = "#4876cf";
+      mctx.beginPath();
+      mctx.ellipse(cx, 28, 25.5, 18.5, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Hocico claro
+      mctx.fillStyle = "#b8cff5";
+      mctx.beginPath();
+      mctx.ellipse(cx, 33.5, 9.2, 6.4, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Ojos
+      mctx.fillStyle = "#06080d";
+      mctx.beginPath();
+      mctx.arc(cx - 9.5, 25.5, 3.2, 0, Math.PI * 2);
+      mctx.arc(cx + 9.5, 25.5, 3.2, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Nariz y boca
+      mctx.fillStyle = "#06080d";
+      mctx.beginPath();
+      mctx.ellipse(cx, 31.2, 3.6, 2.2, 0, 0, Math.PI * 2);
+      mctx.fill();
+      mctx.strokeStyle = "#06080d";
+      mctx.lineWidth = 1.6;
+      mctx.beginPath();
+      mctx.moveTo(cx, 33);
+      mctx.lineTo(cx, 35.8);
+      mctx.moveTo(cx - 5.5, 36.2);
+      mctx.quadraticCurveTo(cx - 2.5, 38.2, cx, 35.8);
+      mctx.quadraticCurveTo(cx + 2.5, 38.2, cx + 5.5, 36.2);
+      mctx.stroke();
+
+      // Corazón rojo grande en el pecho
+      const hx = cx;
+      const hy = 54;
+      mctx.fillStyle = "#d92638";
+      mctx.beginPath();
+      mctx.moveTo(hx, hy + 15);
+      mctx.bezierCurveTo(hx - 27, hy - 2, hx - 22, hy - 19, hx, hy - 7);
+      mctx.bezierCurveTo(hx + 22, hy - 19, hx + 27, hy - 2, hx, hy + 15);
+      mctx.closePath();
+      mctx.fill();
+
+      // Texto "I LOVE YOU" dentro del corazón (codificado en canal verde/blanco especial)
+      mctx.fillStyle = "#fff5eb";
+      mctx.font = "900 6.2px ui-monospace, monospace";
+      mctx.textAlign = "center";
+      mctx.textBaseline = "middle";
+      mctx.fillText("I LOVE YOU", hx, hy + 1.2);
+    }
+
+    buildBearMask();
+
+    const imgData = mctx.getImageData(0, 0, COLS, ROWS).data;
+    const cells = [];
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const i = (r * COLS + c) * 4;
+        const cr = imgData[i];
+        const cg = imgData[i + 1];
+        const cb = imgData[i + 2];
+        if (cr + cg + cb < 28) continue;
+
+        const isText = cr > 235 && cg > 225 && cb > 210;
+        const isHeart = !isText && cr > 165 && cg < 85 && cb < 95;
+        const isSnout = !isText && !isHeart && cb > 195 && cr > 155;
+        const isDark = !isText && !isHeart && !isSnout && cr < 30 && cg < 35 && cb < 45;
+
+        const nx = (c - COLS * 0.5) / (COLS * 0.5);
+        const ny = (r - ROWS * 0.5) / (ROWS * 0.5);
+        const dist = Math.hypot(nx, ny);
+
+        let color = "#4d7fd6";
+        let glyph = STRIPE_CHARS[(r + c) % STRIPE_CHARS.length];
+        let stage = 0.35;
+
+        if (isText) {
+          color = "#fff7ed";
+          glyph = "@";
+          stage = 0.12;
+        } else if (isHeart) {
+          const shade = (r % 2 === 0) ? "#e11d48" : "#be123c";
+          color = shade;
+          glyph = r % 2 === 0 ? "#" : "=";
+          stage = 0.18;
+        } else if (isSnout) {
+          color = "#cbd5e1";
+          glyph = "-";
+          stage = 0.32;
+        } else if (isDark) {
+          color = "#0f172a";
+          glyph = ":";
+          stage = 0.36;
+        } else {
+          // Franjas azules/plateadas como en el video
+          const band = (r * 3 + c) % 9;
+          if (band === 0) color = "#e2e8f0";
+          else if (band < 3) color = "#93c5fd";
+          else if (band < 6) color = "#3b82f6";
+          else color = "#1e3a8a";
+          glyph = r % 2 === 0 ? "=" : "-";
+          stage = 0.25 + dist * 0.42;
+        }
+
+        cells.push({ r, c, nx, ny, dist, color, glyph, stage, isText, isHeart });
+      }
+    }
+
+    // Estrellas / partículas parpadeantes alrededor
+    const stars = Array.from({ length: 140 }, (_, i) => ({
+      c: (i * 37 + 11) % COLS,
+      r: (i * 23 + 7) % ROWS,
+      phase: i * 0.73,
+      glyph: i % 4 === 0 ? "+" : (i % 2 === 0 ? "." : "*")
+    }));
+
+    let startTime = performance.now();
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      startTime = performance.now();
+    });
+    canvas.addEventListener("pointerdown", () => {
+      startTime = performance.now();
+    });
+
+    function draw(now) {
+      const elapsed = (now - startTime) / 1000;
+      const assemble = clamp01(elapsed / 4.8);
+      const zoom = 0.76 + easeOutCubic(clamp01(elapsed / 9.5)) * 0.32;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#040508";
+      ctx.fillRect(0, 0, vw, vh);
+
+      const cellW = vw / COLS;
+      const cellH = vh / ROWS;
+      const fontSize = Math.max(5.5, Math.min(cellW * 1.45, cellH * 1.15));
+
+      ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const cx = vw * 0.5;
+      const cy = vh * 0.5;
+
+      // Estrellas de fondo
+      for (const s of stars) {
+        const blink = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + s.phase));
+        ctx.globalAlpha = blink * clamp01(elapsed / 1.5) * 0.75;
+        ctx.fillStyle = s.glyph === "+" ? "#bae6fd" : "#94a3b8";
+        ctx.fillText(s.glyph, (s.c + 0.5) * cellW, (s.r + 0.5) * cellH);
+      }
+
+      // Oso ASCII con expansión desde el centro y zoom progresivo
+      ctx.translate(cx, cy);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cx, -cy);
+
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const p = clamp01((assemble - cell.stage * 0.55) / 0.45);
+        if (p <= 0) continue;
+
+        const spread = (1 - easeOutCubic(p)) * 0.45;
+        const x = cx + (cell.c - COLS * 0.5) * cellW * (1 + spread);
+        const y = cy + (cell.r - ROWS * 0.5) * cellH * (1 + spread);
+
+        const shimmer = cell.isHeart
+          ? 0.85 + 0.15 * Math.sin(elapsed * 4.5 + cell.r * 0.3)
+          : 0.9 + 0.1 * Math.sin(elapsed * 2.2 + cell.c * 0.12);
+
+        ctx.globalAlpha = p * shimmer;
+        ctx.fillStyle = cell.color;
+        ctx.fillText(cell.glyph, x, y);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
